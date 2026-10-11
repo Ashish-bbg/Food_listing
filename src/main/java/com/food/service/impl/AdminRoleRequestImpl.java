@@ -88,9 +88,10 @@ public class AdminRoleRequestImpl implements AdminRoleRequestService{
 		UserRole role = roleRequest.getRequestedRole();
 		
 		if(
-				role != UserRole.EVENT_HOST ||
-				role != UserRole.NGO) {
-			throw new InvalidRoleRequestException("Invalid Role Request only EVENT and NGO are allowed");
+				!role.equals(UserRole.EVENT_HOST) && 
+				!role.equals(UserRole.NGO) 
+				){
+			throw new InvalidRoleRequestException("Invalid Role Request only EVENT and NGO are allowed"+role);
 		}
 			
 		user.setRole(role);

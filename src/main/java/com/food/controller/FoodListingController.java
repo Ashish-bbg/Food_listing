@@ -47,7 +47,7 @@ public class FoodListingController {
 		foodListingService.createFoodListing(request);
 		
 		return ResponseEntity.ok("Food listing created successfully");
-	}
+	}	
 	
 	// Get All food Listings
 	@GetMapping
