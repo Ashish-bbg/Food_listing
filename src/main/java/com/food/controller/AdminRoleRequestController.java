@@ -21,7 +21,7 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 
 @RestController
-@RequestMapping("/admin/event-host-requests")
+@RequestMapping("/admin/role-requests")
 @RequiredArgsConstructor
 public class AdminRoleRequestController {
 	

@@ -6,7 +6,7 @@ A Spring Boot application that helps reduce food waste by connecting food provid
 
 # Tech Stack
 
-- Java 21
+- Java 17
 - Spring Boot 3.5.x
 - Spring Data JPA
 - Spring Security
@@ -27,12 +27,12 @@ A Spring Boot application that helps reduce food waste by connecting food provid
   - USER
   - NGO
   - EVENT_HOST
-
 - Email uniqueness validation
 - Phone number uniqueness validation
 - Request validation using Jakarta Bean Validation
 - Custom exception handling
 - Global exception handling
+- User profile endpoints (Get & Update)
 
 ---
 
@@ -42,15 +42,16 @@ A Spring Boot application that helps reduce food waste by connecting food provid
 - Food type support
   - VEG
   - NON_VEG
-
 - Food availability status
   - AVAILABLE
   - RESERVED
   - CLAIMED
   - EXPIRED
-
 - Expiry time management
 - Automatically associates the authenticated user as the food listing owner
+- Pagination & Sorting support
+- Search & Filtering capabilities
+- Nearby Food Listings (Location-Based Search)
 
 ---
 
@@ -71,6 +72,7 @@ A Spring Boot application that helps reduce food waste by connecting food provid
 - Claim ownership authorization
 - Expiration validation
 - Cancellation + quantity restoration
+- View claims by role (Host/User)
 
 ---
 
@@ -84,6 +86,15 @@ A Spring Boot application that helps reduce food waste by connecting food provid
 
 ---
 
+## Role-Based Role Requests
+
+- Users can request role upgrades (USER → NGO or EVENT_HOST)
+- View their own role requests
+- Admin can view all pending role requests
+- Admin can approve or reject role requests with optional rejection reason
+
+---
+
 ## Concurrency Handling (Race Condition Prevention)
 
 While implementing the reservation module, a race condition was intentionally reproduced where two users could reserve the same food simultaneously.
@@ -94,7 +105,7 @@ Three different concurrency control strategies were implemented and tested:
 - Optimistic Locking
 - Atomic SQL Update
 
-The final production implementation uses **Atomic SQL Update**, where availability validation, quantity deduction, and status update are performed as a single database operation, preventing concurrent overbooking while providing better scalability for inventory-style workloads.
+The final production implementation uses Atomic SQL Update, where availability validation, quantity deduction, and status update are performed as a single database operation, preventing race conditions.
 
 ---
 
@@ -121,111 +132,52 @@ The final production implementation uses **Atomic SQL Update**, where availabili
 - Token Validation
 - Invalid Token Handling
 - Expired Token Handling
+- Refresh Token Support
+- Logout Endpoint
 
 ## Role-Based Access Control
 
 Role-based authorization using Spring Security.
 
-Example:
+Examples:
 
 - Only authenticated users can access protected APIs.
 - Food listing owners can update or delete only their own listings.
+- Only EVENT_HOST can create food listings.
+- Only ADMIN can approve or reject role requests.
 - Unauthorized access returns proper HTTP status codes.
 
 ---
 
 # API Endpoints
 
-## Authentication
+## Authentication Endpoints
 
-### Register
-
-POST /auth/register
-
-### Login
-
-POST /auth/login
-
-### Food Listing
-
-#### Create
-
-POST /food-listings
-
-#### Get All
-
-GET /food-listings
-
-#### Get By ID
-
-GET /food-listings/{id}
-
-#### Update
-
-PUT /food-listings/{id}
-
-#### Delete
-
-DELETE /food-listings/{id}
-
-### Food claim
-
-#### Get Logged in user claims
-
-GET /food-claims/my
-
-#### Get Claim by id
-
-GET /food-claims/{id}
-
-#### Get Host claims
-
-GET /food-claims/HOST
-
-#### Logged in user confirm
-
-POST /food-claims/{id}/confirm
-
-#### Cancel the claim
-
-PATCH /food-claims/{id}/cancel
-
----
-
-## Authentication Request Examples
-
-### Create User / Register User
-
+### Register User
 ```http
 POST /auth/register
 ```
 
-Request
-
+Request body:
 ```json
 {
   "name": "username",
   "email": "username@gmail.com",
   "password": "Test@123",
-  "role": "USER",
   "phone": "9459578392"
 }
 ```
 
-Supported values:
+Supported roles: `USER`, `NGO`, `EVENT_HOST`
 
-- USER
-- NGO
-- EVENT_HOST
+---
 
 ### Login User
-
 ```http
 POST /auth/login
 ```
 
-Request
-
+Request body:
 ```json
 {
   "email": "username@gmail.com",
@@ -233,61 +185,114 @@ Request
 }
 ```
 
-## Food Listing APIs
+---
+
+### Refresh Token
+```http
+POST /auth/refresh
+```
+
+Authentication: Bearer Token
+
+---
+
+### Logout
+```http
+POST /auth/logout
+```
+
+Authentication: Bearer Token
+
+---
+
+## User Endpoints
+
+### Get Current User Profile
+```http
+GET /users/me
+```
+
+Authentication: Bearer Token
+
+---
+
+### Update Current User Profile
+```http
+PUT /users/me
+```
+
+Authentication: Bearer Token
+
+Request body:
+```json
+{
+  "name": "updated name",
+  "email": "newemail@gmail.com",
+  "phone": "9876543210"
+}
+```
+
+---
+
+## Food Listing Endpoints
 
 ### Create Food Listing
-
 ```http
 POST /food-listings
 ```
 
-Request
+Authentication: Bearer Token
 
+Request body:
 ```json
 {
-  "foodName": "Noodles",
-  "foodType": "VEG",
-  "quantity": 10,
-  "cost": 25,
-  "city": "Hyderabad",
-  "latitude": 17.385,
-  "longitude": 78.486,
-  "expiryTime": "2026-08-10T22:00:00"
+  "foodName": "Biryani",
+  "foodType": "NON_VEG",
+  "quantity": 20,
+  "cost": 160,
+  "city": "Lucknow",
+  "latitude": 89.385,
+  "longitude": 56.486,
+  "expiryTime": "2026-10-20T09:00:00"
 }
 ```
 
-### Get All Food Listings
+---
 
+### Get All Food Listings
 ```http
-GET /food-listings
+GET /food-listings?page=0&size=10&sort=createdAt
 ```
 
-### Get Food Listing By ID
+Authentication: Bearer Token
 
+Query parameters:
+- `page`
+- `size`
+- `sort`
+
+---
+
+### Get Food Listing By ID
 ```http
 GET /food-listings/{id}
 ```
 
-Example: `(d8caaaf5-c398-41bb-a532-fdbc59198906)`
-
-### Delete Food Listing Only Host can delete
-
+Example:
 ```http
-DELETE /food-listings/{id}
+GET /food-listings/d8caaaf5-c398-41bb-a532-fdbc59198906
 ```
 
-Example: `(d8caaaf5-c398-41bb-a532-fdbc59198906)`
+---
 
-### Update Food Listing Only Host can Update
-
+### Update Food Listing
 ```http
 PUT /food-listings/{id}
 ```
 
-Example: `(d8caaaf5-c398-41bb-a532-fdbc59198906)`
+Authentication: Bearer Token (only owner)
 
-Request
-
+Request body:
 ```json
 {
   "foodName": "Chai pani",
@@ -297,20 +302,31 @@ Request
   "city": "Hyderabad",
   "latitude": 17.385,
   "longitude": 78.486,
-  "expiryTime": "2026-08-10T22:00:00"
+  "expiryTime": "2026-10-20T22:00:00"
 }
 ```
 
-## Food Claim APIs
+---
+
+### Delete Food Listing
+```http
+DELETE /food-listings/{id}
+```
+
+Authentication: Bearer Token (only owner)
+
+---
+
+## Food Claim Endpoints
 
 ### Claim Food
-
 ```http
 POST /food-claims
 ```
 
-Request
+Authentication: Bearer Token
 
+Request body:
 ```json
 {
   "foodId": "2447b307-b473-46ba-9496-efbf28a5f98a",
@@ -318,74 +334,133 @@ Request
 }
 ```
 
-### Confirm Food Claim
+---
 
+### Confirm Food Claim
+```http
+POST /food-claims/{id}/confirm
+```
+
+Authentication: Bearer Token
+
+Example:
 ```http
 POST /food-claims/eb192331-d0ce-49cf-8475-7f9a7489ba50/confirm
 ```
 
-Request
+---
 
-```json
-{}
-```
-
-### Get My Food Claim
-
+### Get My Food Claims
 ```http
 GET /food-claims/my
 ```
 
-Request
+Authentication: Bearer Token
 
-```json
-{}
+---
+
+### Get Host's Food Claims
+```http
+GET /food-claims/host
 ```
 
+Authentication: Bearer Token
+
+---
+
+### Get Claim By ID
 ```http
 GET /food-claims/{id}
 ```
 
-Request
+Authentication: Bearer Token
 
-```json
-{}
-```
+---
 
+### Cancel Food Claim
 ```http
-PATCH /food-claims/{id}/cancel
+PUT /food-claims/{id}/cancel
 ```
 
-Request
+Authentication: Bearer Token
 
-```json
-{}
-```
+---
 
-### Update Food Listing
+## Role Request Endpoints
 
-Listing owners can update only their own food listings.
-
-### Delete Food Listing
-
-Listing owners can delete only their own food listings.
-
-### Confirm Food Claim
-
+### Request a Role Upgrade
 ```http
-POST /food-claims/{claimId}/confirm
+POST /role-requests
 ```
+
+Authentication: Bearer Token
+
+Request body:
+```json
+{
+  "requestedRole": "EVENT_HOST"
+}
+```
+
+---
+
+### Get My Role Requests
+```http
+GET /role-requests/me
+```
+
+Authentication: Bearer Token
+
+---
+
+## Admin Endpoints
+
+### Get Pending Role Requests
+```http
+GET /admin/role-requests/pending
+```
+
+Authentication: Bearer Token (Admin only)
+
+---
+
+### Approve Role Request
+```http
+POST /admin/role-requests/{id}/approve
+```
+
+Authentication: Bearer Token (Admin only)
+
+---
+
+### Reject Role Request
+```http
+POST /admin/role-requests/{id}/reject
+```
+
+Authentication: Bearer Token (Admin only)
+
+Request body:
+```json
+{
+  "rejectionReason": "Unable to verify the NGO details provided. Details are not matching with the provided document."
+}
+```
+
+---
 
 ## Common HTTP Responses
 
-| Code | Meaning                              |
-| ---- | ------------------------------------ |
-| 200  | Success                              |
-| 201  | Created                              |
-| 400  | Validation Failed                    |
-| 401  | Unauthorized (Missing/Invalid JWT)   |
-| 403  | Forbidden (Insufficient Permissions) |
-| 404  | Resource Not Found                   |
+| Code | Meaning |
+| ---- | ------- |
+| 200 | Success |
+| 201 | Created |
+| 400 | Validation Failed |
+| 401 | Unauthorized (Missing/Invalid JWT) |
+| 403 | Forbidden (Insufficient Permissions) |
+| 404 | Resource Not Found |
+| 409 | Conflict |
+| 500 | Internal Server Error |
 
 ---
 
@@ -393,22 +468,20 @@ POST /food-claims/{claimId}/confirm
 
 ```text
 src/main/java/com/food
-├── controller
-├── configuration
+├── controller              HTTP endpoints
+├── service                 Business logic
+├── repository              JPA repositories
+├── entity                  JPA entities
 ├── dto
-├── ├── request
-├── └── response
-├── entity
-├── enums
-├── exception
-├── repository
-├── security
-├── └── exception
-├── └── JwtAuthenticationFilter
-├── └── JwtService
-├── └── CustomUserDetails
-├── scheduler
-├── service
+│   ├── request            Request DTOs
+│   └── response           Response DTOs
+├── security               JWT and security configuration
+├── configuration          Application configuration
+├── exception              Custom exceptions and GlobalExceptionHandler
+├── scheduler              Automatic reservation expiry scheduler
+├── enums                  Role and status enums
+├── specification          Search/filter logic
+└── FoodApplication.java   Application entry point
 ```
 
 ---
@@ -417,84 +490,22 @@ src/main/java/com/food
 
 ### Authentication Flow
 
-Every protected request first passes through Spring Security's filter chain where the JWT is validated before reaching the controller.
-
 ```text
-          Client
-              │
-              ▼
-          JWT Token
-              │
-              ▼
-          Security Filter Chain
-              │
-              ▼
-          JWT Authentication Filter
-              │
-              ▼
-          Validate JWT
-              │
-              ▼
-          Load User Details
-              │
-              ▼
-          SecurityContext
-              │
-              ▼
-          Controller
+Client -> JWT -> Security Filter Chain -> JWT Auth Filter -> Validate JWT -> Load User Details -> SecurityContext -> Controller
 ```
 
-### Food Listing Flow
+### Food Listing & Claim Flow
 
 ```text
-      Authenticated User
-              │
-              ▼
-      Create Food Listing
-              │
-              ▼
-      Food Saved
-              │
-              ▼
-      Get All Listings
-              │
-              ▼
-      Update Own Listing
-              │
-              ▼
-      Delete Own Listing
+Authenticated User -> Create Food Listing -> Food Saved -> User Claims Food -> Atomic SQL Reservation
+-> Status = RESERVED -> User Confirms Claim -> Status = CLAIMED
+-> Or Reservation Expires -> Scheduler Cancels -> Quantity Restored -> Status = AVAILABLE
 ```
 
-# Current Workflow
+### Role Upgrade Flow
 
 ```text
-User Registration
-        │
-        ▼
-Food Listing Created
-        │
-        ▼
-User Reserves Food
-        │
-        ▼
-Atomic SQL Reservation
-(Check Availability + Update Quantity + Update Status)
-        │
-        ▼
-Food Reserved
-        │
-        ├──────────────► User Confirms Claim
-        │                     │
-        │                     ▼
-        │               Status = CLAIMED
-        │
-        └──────────────► Reservation Expires
-                              │
-                              ▼
-                     Scheduler Cancels Reservation
-                              │
-                              ▼
-                    Food Quantity Restored
+User -> Create Role Request -> PENDING -> Admin Approves/Rejects -> User Role Updated or Rejected
 ```
 
 ---
@@ -503,37 +514,12 @@ Food Reserved
 
 This repository includes separate branches demonstrating different concurrency control strategies:
 
-| Branch                | Description                                       |
-| --------------------- | ------------------------------------------------- |
-| `main`                | Production implementation using Atomic SQL Update |
-| `atomic-sql-update`   | Atomic SQL based reservation                      |
-| `optimistic-locking`  | Optimistic locking using `@Version`               |
-| `pessimistic-locking` | Database row locking using `PESSIMISTIC_WRITE`    |
-
-Each implementation was tested by reproducing concurrent reservation requests to compare how each strategy handles race conditions.
-
----
-
-# Technical Notes
-
-## Atomic SQL Reservation
-
-Food reservation is implemented using a single JPQL update statement that:
-
-- Validates food availability
-- Checks requested quantity
-- Updates reservation status
-- Deducts available quantity
-
-Because these operations are executed as a single database update, race conditions caused by concurrent requests are prevented.
-
-## JPQL Update Ordering
-
-While implementing the Atomic SQL approach, an issue was observed where JPQL expressions inside the same `SET` clause do not reliably evaluate previously updated column values.
-
-To ensure the correct listing status is calculated, the query updates the status expression before deducting the quantity while both expressions reference the original database values.
-
-The reservation process is executed inside a transaction. If any operation fails, Spring automatically rolls back the transaction, ensuring database consistency.
+| Branch | Description |
+| ------ | ----------- |
+| `main` | Production implementation using Atomic SQL Update |
+| `atomic-sql-update` | Atomic SQL-based reservation |
+| `optimistic-locking` | Optimistic locking using `@Version` |
+| `pessimistic-locking` | Database row locking using `PESSIMISTIC_WRITE` |
 
 ---
 
@@ -541,37 +527,36 @@ The reservation process is executed inside a transaction. If any operation fails
 
 ## Version
 
-**v0.5**
+**v0.6**
 
 ## Completed
 
 - User Registration
 - User Login
 - JWT Authentication
+- Refresh Token Support
+- Logout Endpoint
 - Role-Based Authorization
 - Food Listing CRUD
 - Ownership Validation
-- Custom Authentication Handlers
 - Food Reservation Module
 - Reservation Confirmation
 - Automatic Reservation Expiry Scheduler
 - Race Condition Handling
 - User Profile APIs
-- Atomic SQL Reservation
 - DTO Validation
 - Pagination & Sorting
 - Search & Filtering
-- Nearby Food Listings (Location-Based Search)
+- Nearby Food Listings
 - Global Exception Handling
-- Custom Exceptions
 - MySQL Integration
+- Role Request System
+- Admin Role Management
 
 ---
 
 # Upcoming Features
 
-- Refresh Token Support
-- NGO Verification Workflow
 - Email Notifications
 - Image Upload (Cloudinary/S3)
 - Admin Dashboard APIs
@@ -591,6 +576,7 @@ The reservation process is executed inside a transaction. If any operation fails
 - Event-driven Reservation Expiry
 - Production Logging
 - Monitoring & Metrics
+- Rate Limiting
 
 ---
 
@@ -607,4 +593,5 @@ This project is being built to gain hands-on experience with:
 - Exception Handling
 - Clean Architecture
 - Backend Best Practices
-- Scalable Application Design
+- Concurrency Control
+- Role-Based Access Control
