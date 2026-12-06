@@ -160,6 +160,17 @@ public class GlobalExceptionHandler {
 		return ResponseEntity.status(HttpStatus.CONFLICT).body(ex.getMessage());
 	}
 	
+	@ExceptionHandler(exception = InvalidFoodSearchCriteriaException.class)
+	public ResponseEntity<String> handleInvalidFoodSearchCriteriaException(InvalidFoodSearchCriteriaException ex){
+		return ResponseEntity.badRequest().body(ex.getMessage());
+	}
+	
+	@ExceptionHandler(exception = FoodAiServiceException.class)
+	public ResponseEntity<String> handleFoodAiServiceException(FoodAiServiceException ex){
+		return ResponseEntity
+				.status(HttpStatus.SERVICE_UNAVAILABLE)
+				.body(ex.getMessage());
+	}
 	
 	
 }

@@ -14,9 +14,12 @@ import org.springframework.web.bind.annotation.RestController;
 import com.food.dto.ai.FoodSearchCriteria;
 import com.food.dto.request.FoodAiSearchRequest;
 import com.food.dto.response.FoodListingResponse;
+import com.food.exception.LocationArgumentException;
 import com.food.service.FoodAiService;
 import com.food.service.FoodListingService;
+import com.food.validation.FoodLocationValidation;
 
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 
 @RestController
@@ -28,15 +31,19 @@ public class FoodAiController {
 	
 	private final FoodListingService foodListingService;
 	
+	private final FoodLocationValidation foodLocationValidation;
+	
 	@PostMapping("/search")
 	public ResponseEntity<Page<FoodListingResponse>> searchFood(
-			@RequestBody FoodAiSearchRequest request,
+			@Valid @RequestBody FoodAiSearchRequest request,
 			@PageableDefault(page=0, size=10, sort="createdAt", direction=Sort.Direction.DESC)
 			Pageable pageable ) {
 		
 		// getting criteria from AI
 		FoodSearchCriteria foodSearchCriteria =
 				foodAiService.extractSearchCriteria(request.message());
+		
+		foodLocationValidation.validateLocation(request.latitude(), request.longitude(), foodSearchCriteria.radiusKm());
 		
 		Page<FoodListingResponse> results = 
 				foodListingService.getAllFoodListing(
@@ -56,12 +63,14 @@ public class FoodAiController {
 	
 	@PostMapping("/testSearch")
 	public ResponseEntity<FoodSearchCriteria> searchFood(
-			@RequestBody FoodAiSearchRequest request)
+			@Valid @RequestBody FoodAiSearchRequest request)
 			{
 		
 		// getting criteria from AI
 		FoodSearchCriteria foodSearchCriteria =
 				foodAiService.extractSearchCriteria(request.message());
+				
+		foodLocationValidation.validateLocation(request.latitude(), request.longitude(), foodSearchCriteria.radiusKm());
 		
 		return ResponseEntity.ok(foodSearchCriteria);
 	}

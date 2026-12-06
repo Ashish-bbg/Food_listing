@@ -26,6 +26,7 @@ import com.food.enums.FoodType;
 import com.food.exception.LocationArgumentException;
 import com.food.exception.SortArgumentException;
 import com.food.service.FoodListingService;
+import com.food.validation.FoodLocationValidation;
 
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -36,6 +37,8 @@ import lombok.RequiredArgsConstructor;
 public class FoodListingController {
 	
 	private final FoodListingService foodListingService;
+	
+	private final FoodLocationValidation foodLocationValidation;
 	
 	private static final Set<String> ALLOWED_SORT_FILTER = Set.of("createdAt", "cost", "expiryTime", "foodName"); 
 
@@ -67,7 +70,10 @@ public class FoodListingController {
 					direction=Sort.Direction.DESC) 
 			Pageable pageable){
 		
-		validateLocation(latitude, longitude, radiusKm);
+//		validateLocation(latitude, longitude, radiusKm);
+		
+		foodLocationValidation.validateLocation(latitude, longitude, radiusKm);
+		
 		pageable = validatePageable(pageable);
 	
 		return ResponseEntity.ok(
@@ -111,26 +117,5 @@ public class FoodListingController {
 		return pageable;
 	}
 	
-	private void validateLocation(Double latitude, Double longitude, Double radiusKm) {
-		
-		if(latitude != null && (latitude < -90 || latitude > 90)) {
-			throw new LocationArgumentException("Latitude must be between -90 and 90");
-		}
-		
-		if (longitude != null && (longitude < -180 || longitude > 180)) {
-		        throw new LocationArgumentException("Longitude must be between -180 and 180");
-		}
-		
-		if(radiusKm != null && radiusKm <=0) {
-			 throw new LocationArgumentException("Radius must be greater than 0");
-		}
-		
-		if((latitude != null || longitude !=null || radiusKm !=null ) &&
-				(latitude == null || longitude == null || radiusKm == null)) {
-			throw new LocationArgumentException("Latitude, longitude and radiusKm must be provided together");
-		}
-		 
-		
-	}
 	
 }
